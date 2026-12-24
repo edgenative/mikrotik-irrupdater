@@ -18,7 +18,18 @@ import tempfile
 # Set the path configuration variable here
 path = "/usr/share/mikrotik-irrupdater"
 
-def generate_filter(slug, asn, afi, peer_name=None):
+# Matching modes:
+#   strict (default)  each registered prefix matches itself and anything more
+#                     specific up to /24 (IPv4) or /48 (IPv6).
+#   orlonger          each registered prefix matches itself and ANY more specific
+#                     ("dst in <prefix>" with no length limit). Meant for
+#                     downstream customers, who may send more specifics of their
+#                     own space, e.g. for traffic engineering or blackholing.
+#                     Selected per session with "customer" in config/sessions.conf,
+#                     or --orlonger here.
+# In both modes, IRR objects longer than /24 or /48 are not used as a base.
+
+def generate_filter(slug, asn, afi, peer_name=None, orlonger=False):
     """Generate filter rules for a given address family.
 
     Args:
@@ -26,6 +37,7 @@ def generate_filter(slug, asn, afi, peer_name=None):
         asn: AS number
         afi: Address family - 4 for IPv4, 6 for IPv6
         peer_name: Optional human-readable peer name (replaces 'as{ASN}' in chain/file names)
+        orlonger: Accept any more specific of each prefix (customer filters)
 
     Returns True when a filter was written, False when it was refused.
     """
@@ -49,9 +61,13 @@ def generate_filter(slug, asn, afi, peer_name=None):
                 continue
             seen.add(prefix)
             masklength = int(prefix.split("/")[1])
-            if masklength == max_prefix_len:
+            if masklength > max_prefix_len:
+                continue
+            if orlonger:
+                rules.append(f"{{'chain': '{chain_name}', 'rule': 'if (dst in {prefix}) {{ jump {slug}-import }}'}}\n")
+            elif masklength == max_prefix_len:
                 rules.append(f"{{'chain': '{chain_name}', 'rule': 'if (dst=={prefix}) {{ jump {slug}-import }}'}}\n")
-            elif masklength < max_prefix_len:
+            else:
                 rules.append(f"{{'chain': '{chain_name}', 'rule': 'if (dst in {prefix} && dst-len<={max_prefix_len}) {{ jump {slug}-import }}'}}\n")
 
     if not rules:
@@ -79,14 +95,17 @@ def generate_filter(slug, asn, afi, peer_name=None):
     return True
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or len(sys.argv) > 4:
-        print("Usage: python3 mikrotik-filtergen.py <slug> <ASN> [peer_name]")
+    args = sys.argv[1:]
+    orlonger = "--orlonger" in args
+    args = [a for a in args if a != "--orlonger"]
+    if len(args) < 2 or len(args) > 3:
+        print("Usage: python3 mikrotik-filtergen.py [--orlonger] <slug> <ASN> [peer_name]")
         sys.exit(1)
 
-    slug = sys.argv[1]
-    asn = sys.argv[2]
-    peer_name = sys.argv[3] if len(sys.argv) == 4 else None
+    slug = args[0]
+    asn = args[1]
+    peer_name = args[2] if len(args) == 3 else None
 
-    ok4 = generate_filter(slug, asn, 4, peer_name)
-    ok6 = generate_filter(slug, asn, 6, peer_name)
+    ok4 = generate_filter(slug, asn, 4, peer_name, orlonger)
+    ok6 = generate_filter(slug, asn, 6, peer_name, orlonger)
     sys.exit(0 if (ok4 and ok6) else 1)

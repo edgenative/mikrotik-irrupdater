@@ -39,13 +39,18 @@ if [ ! -f $path/config/sessions.conf ]; then
 fi
 
 # Read the input file line by line
-while IFS=',' read -r param1 param2 param3 param4 param5; do
+# Fields: ASN,slug,router[,ipv4|ipv6][,peer_name][,customer] - "customer" builds an orlonger filter
+while IFS=',' read -r param1 param2 param3 param4 param5 param6; do
     if [ -n "$param1" ] && [ -n "$param2" ]; then
         # Run filtergen with ASN $param1, slug $param2, and optional peer name $param5
+        mode=""
+        if [ "$param6" = "customer" ]; then
+            mode="--orlonger"
+        fi
         if [ -n "$param5" ]; then
-            python3 $path/bin/mikrotik-filtergen.py "$param2" "$param1" "$param5" || failed=1
+            python3 $path/bin/mikrotik-filtergen.py $mode "$param2" "$param1" "$param5" || failed=1
         else
-            python3 $path/bin/mikrotik-filtergen.py "$param2" "$param1" || failed=1
+            python3 $path/bin/mikrotik-filtergen.py $mode "$param2" "$param1" || failed=1
         fi
     fi
 done < $path/config/sessions.conf

@@ -17,10 +17,11 @@ sessions.conf → pushfilters.sh → mikrotik-irrupdater.py → RouterOS API
 ## Configuration Files
 
 - `config/peers.conf` - CSV: `ASN,AS-SET`
-- `config/sessions.conf` - CSV: `ASN,slug,router[,affinity][,peer_name]`
+- `config/sessions.conf` - CSV: `ASN,slug,router[,affinity][,peer_name][,customer]`
   - `affinity` is optional: `ipv4`, `ipv6`, or empty for both
   - `peer_name` is optional: replaces `as{ASN}` in chain/filter names (e.g. `Kerfuffle` instead of `as35008`)
   - Use double comma for peer name without affinity: `35008,fcix,pr1.fmt2,,Kerfuffle`
+  - `customer` (6th field) is optional: builds an orlonger filter (`mikrotik-filtergen.py --orlonger`), e.g. `64500,customer,pr1.fmt2,,,customer`
 - `config/routers.conf` - INI format with `[API]` section containing `username` and `password`
 
 ## Chain/Filter Naming
@@ -32,7 +33,7 @@ Prefix database files in `db/` are always keyed by ASN regardless of peer name.
 ## Key Conventions
 
 - The RouterOS API `.get()` returns a list of dicts - never use `eval()` to parse API responses
-- Prefix length limits: /24 for IPv4, /48 for IPv6
+- Prefix length limits: /24 for IPv4, /48 for IPv6 (strict filters); customer filters accept any more specific of a registered prefix, but IRR objects longer than /24 or /48 are never used as a base
 - Filter rules use single-quoted Python dict syntax (not JSON) for historical reasons - the irrupdater script converts quotes before parsing with `json.loads()`
 - All scripts expect to be installed at `/usr/share/mikrotik-irrupdater/`
 - Backwards compatibility matters - config changes must not break existing setups without the new optional fields
