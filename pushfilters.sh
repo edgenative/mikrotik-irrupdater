@@ -11,7 +11,8 @@ if [ ! -f $path/config/sessions.conf ]; then
 fi
 
 # Read the input file line by line
-while IFS=',' read -r param1 param2 param3 param4 param5; do
+# Fields: ASN,slug,router[,ipv4|ipv6][,peer_name][,customer] - the 6th field only matters to buildprefixes.sh
+while IFS=',' read -r param1 param2 param3 param4 param5 param6; do
     if [ -n "$param1" ] && [ -n "$param2" ]; then
         # Use peer name if provided, otherwise default to as<ASN>
         if [ -n "$param5" ]; then
