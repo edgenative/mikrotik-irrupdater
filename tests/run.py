@@ -10,6 +10,7 @@
 import json
 import os
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -49,7 +50,9 @@ class _Api:
         return _Resource()
 class RouterOsApiPool:
     def __init__(self, *args, **kwargs):
-        pass
+        if os.environ.get("ROS_POOL_ARGS"):
+            kwargs["ssl_context"] = kwargs.get("ssl_context") is not None
+            json.dump(kwargs, open(os.environ["ROS_POOL_ARGS"], "w"))
     def get_api(self):
         return _Api()
 '''
@@ -96,6 +99,13 @@ class Harness:
         p = subprocess.run([sys.executable, self.script, CHAIN, self.filter_file, "router-under-test"],
                            capture_output=True, text=True, env=env)
         return p.returncode, (p.stdout + p.stderr)
+
+    def pool_args(self, conf):
+        # Connection settings the updater passed to RouterOsApiPool for this routers.conf
+        open(os.path.join(self.dir, "config", "routers.conf"), "w").write(conf)
+        args = os.path.join(self.dir, "pool-args.json")
+        self.run(ROS_POOL_ARGS=args)
+        return json.load(open(args))
 
     def baseline_text(self):
         return open(self.baseline).read() if os.path.isfile(self.baseline) else None
@@ -160,6 +170,19 @@ def main():
         rr = h.router_rules()
         check("add failure keeps old rules and baseline",
               rc == 1 and rule(1) in rr and rule(2) in rr and h.baseline_text() == before, out)
+
+        # TLS settings in routers.conf are honoured, and verification is on by default
+        base = "[API]\nusername=test\npassword=test\n"
+        a = h.pool_args(base)
+        check("TLS and certificate check on by default",
+              a["use_ssl"] and a["ssl_verify"] and a["ssl_verify_hostname"], a)
+        a = h.pool_args(base + "ssl_verify=False\n")
+        check("ssl_verify=False is honoured", a["use_ssl"] and not a["ssl_verify"], a)
+        ca = os.path.join(h.dir, "ca.pem")
+        shutil.copy(next(f for f in (ssl.get_default_verify_paths().cafile, "/etc/ssl/certs/ca-certificates.crt",
+                                     "/etc/ssl/cert.pem") if f and os.path.isfile(f)), ca)
+        a = h.pool_args(base + "ssl_ca_file=%s\nssl_verify_hostname=False\n" % ca)
+        check("ssl_ca_file builds a context", a["ssl_context"] and not a["ssl_verify_hostname"], a)
     finally:
         h.cleanup()
 

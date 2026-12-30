@@ -28,10 +28,21 @@ However, we've included everything you need to make this pretty self-contained a
 
 This updated collection has everything you need in one place.  Our previous release was a bit complex and required IRRPT and some other bits.  We've made it much simpler after feedback, so it's all pretty self contained.  That said, you do need to configure a couple of things here.  We're expecting you to install this into ```/usr/share/mikrotik-irrupdater/``` on your host;
 
-- ```config/routers.conf``` specify here the username and password required to interact with your routers API
+- ```config/routers.conf``` specify here the username and password required to interact with your routers API, and how to connect to it (see "Connecting to the router" below)
 - ```config/peers.conf``` specify here, as comma separated lines the ASN and AS-SET of your peers.  You'll need todo this everytime you add a new peer that you need filters for.
 - ```config/sessions.conf``` this file contains the combination of the ASN, the slug (e.g. the IXP name, or the name you want to contain in the filter name) and the router hostname/ip it's on.  You'll need to update this everytime you setup a new peer on an IX/PNI/New Router. You can also specify a 4th parameter of ```ipv4|ipv6``` if you wish to only push a configuration for a particular affinity, and an optional 5th parameter for a human-readable peer name. When a peer name is provided, it replaces ```as<ASN>``` in chain and filter file names (e.g. ```Kerfuffle-fcix-import-ipv4``` instead of ```as35008-fcix-import-ipv4```). Format: ```ASN,slug,router,affinity,peer_name``` — leave the 4th field empty if you want both address families with a peer name (e.g. ```35008,fcix,pr1.fmt2,,Kerfuffle```). An optional 6th field ```customer``` builds a customer filter for that session (see "Customer filters" below), e.g. ```64500,customer,pr1.fmt2,,,customer```.
 
+
+#### Connecting to the router
+
+The scripts talk to the RouterOS API over TLS (```api-ssl```, tcp/8729) and check the router's certificate, because the API username and password are sent inside that connection. Set these in the ```[API]``` section of ```config/routers.conf```:
+
+- ```use_ssl``` (default ```True```): use ```api-ssl```. With ```False``` the login crosses the network in clear text.
+- ```ssl_verify``` (default ```True```): check the router's certificate. With ```False``` anyone in the path can pretend to be the router and read the login. Only turn it off on a network you trust.
+- ```ssl_verify_hostname``` (default ```True```): also check that the certificate matches the hostname or IP you gave in ```config/sessions.conf```.
+- ```ssl_ca_file``` (optional): a PEM file of CA certificates to trust instead of the system ones. Most routers use a self-signed certificate or one from your own CA. Put that CA here, e.g. the one you created with ```/certificate add name=ca common-name=ca key-usage=key-cert-sign,crl-sign``` and used to sign each router's ```api-ssl``` certificate.
+
+Write the values without quotes (```ssl_verify=False```, not ```ssl_verify="False"```). Older copies of ```routers.conf``` had quotes and the script ignored these settings. It now reads them and stops with ```Not a boolean``` if they are quoted.
 
 #### Automate it?
 

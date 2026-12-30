@@ -22,7 +22,7 @@ sessions.conf → pushfilters.sh → mikrotik-irrupdater.py → RouterOS API
   - `peer_name` is optional: replaces `as{ASN}` in chain/filter names (e.g. `Kerfuffle` instead of `as35008`)
   - Use double comma for peer name without affinity: `35008,fcix,pr1.fmt2,,Kerfuffle`
   - `customer` (6th field) is optional: builds an orlonger filter (`mikrotik-filtergen.py --orlonger`), e.g. `64500,customer,pr1.fmt2,,,customer`
-- `config/routers.conf` - INI format with `[API]` section containing `username` and `password`
+- `config/routers.conf` - INI format with `[API]` section containing `username` and `password`, plus TLS settings (`use_ssl`, `ssl_verify`, `ssl_verify_hostname`, `ssl_ca_file`)
 
 ## Chain/Filter Naming
 
