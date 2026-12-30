@@ -13,6 +13,7 @@ import configparser
 import routeros_api
 import json
 import argparse
+import ssl
 
 #
 # Where is everything installed?
@@ -158,11 +159,28 @@ def main():
     # Read from the config file which contains the auth information
     config = configparser.ConfigParser()
     config.read(f"{path}/config/routers.conf")
-    username = config.get('API', 'username')
-    password = config.get('API', 'password')
+    api_config = config['API']
+    username = api_config.get('username')
+    password = api_config.get('password')
+    # The login is sent in plain text inside the connection, so TLS and the
+    # certificate check are on unless routers.conf turns them off.
+    use_ssl = api_config.getboolean('use_ssl', fallback=True)
+    ssl_verify = api_config.getboolean('ssl_verify', fallback=True)
+    ssl_verify_hostname = api_config.getboolean('ssl_verify_hostname', fallback=True)
+    plaintext_login = api_config.getboolean('plaintext_login', fallback=True)
+    ssl_ca_file = api_config.get('ssl_ca_file', fallback='')
+
+    # A CA file (e.g. the CA that signed the routers' self-signed certificates)
+    # replaces the system trust store.
+    ssl_context = None
+    if use_ssl and ssl_verify and ssl_ca_file:
+        ssl_context = ssl.create_default_context(cafile=ssl_ca_file)
+        ssl_context.check_hostname = ssl_verify_hostname
 
     # Build the API connection to the router
-    connection = routeros_api.RouterOsApiPool(ROUTER_IP, username=username, password=password, use_ssl=True, ssl_verify=False, plaintext_login=True)
+    connection = routeros_api.RouterOsApiPool(ROUTER_IP, username=username, password=password, use_ssl=use_ssl,
+                                              ssl_verify=ssl_verify, ssl_verify_hostname=ssl_verify_hostname,
+                                              ssl_context=ssl_context, plaintext_login=plaintext_login)
     api = connection.get_api()
 
     # Get the current configuration from the router. This also gives us the rule ids
